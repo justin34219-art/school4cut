@@ -26,13 +26,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;padding:0 max(2vw,14px) 14px;min-height:0}
 .view{position:relative;display:grid;place-items:center;min-height:0}
 .view canvas{display:block;border-radius:6px;box-shadow:0 14px 40px rgba(0,0,0,.45);background:#fff}
-#video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#video{position:absolute;left:0;top:0;width:4px;height:4px;opacity:.01;pointer-events:none}
 .count{position:absolute;inset:0;display:grid;place-items:center;font:min(30vw,260px)/1 Jua,sans-serif;color:#fff;text-shadow:0 6px 30px rgba(0,0,0,.7);pointer-events:none}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .flash.on{animation:fl .45s ease-out}
 @keyframes fl{0%{opacity:.95}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.flash.on{animation:none}}
-.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted);background:rgba(20,29,56,.85);border-radius:6px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--ink);background:rgba(20,29,56,.92);border-radius:6px;line-height:1.7;z-index:2}
+.msg small{color:var(--muted)}
 .side{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;padding:2px 4px 8px 2px}
 .grp{display:flex;flex-direction:column;gap:6px;flex:none}
 .shoot{font:34px/1 Jua,sans-serif;border:0;border-radius:22px;background:var(--accent);color:#1a1a1a;min-height:96px;box-shadow:0 6px 0 #c99a10}
@@ -2920,24 +2921,59 @@ $('delFrame').addEventListener('click', async () => {
 
 
 // ---------- 카메라 ----------
-async function startCam(id){
-  if (stream) stream.getTracks().forEach(t => t.stop());
+// 카메라 켜기: 시간 제한, 느슨한 설정으로 다시 시도, 이유별 안내, 다시 시도 버튼
+let camToken = 0;
+const timeout = (p, ms, name) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error(name), {name})), ms))]);
+function camMsg(html, retry){
   $('msg').hidden = false;
+  $('msg').innerHTML = '<div>' + html + (retry ? '<br><button class="ghost" id="camRetry" style="margin-top:14px">카메라 다시 켜기</button>' : '') + '</div>';
+}
+function camError(e){
+  const ua = navigator.userAgent, inApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
+  const why = {
+    NotAllowedError: '카메라 권한이 막혀 있어요.<br>주소창 왼쪽의 자물쇠(또는 카메라) 아이콘을 눌러 카메라를 <b>허용</b>으로 바꾼 뒤 아래 버튼을 눌러 주세요.<br><small>윈도우라면 설정 → 개인 정보 → 카메라에서 ‘데스크톱 앱/브라우저 카메라 사용’도 켜져 있어야 해요.</small>',
+    SecurityError: '이 화면에서는 카메라를 쓸 수 없게 막혀 있어요. 크롬이나 엣지(아이패드는 사파리)로 주소를 직접 열어 주세요.',
+    NotFoundError: '카메라를 찾지 못했어요. 카메라가 연결돼 있는지 확인해 주세요.',
+    NotReadableError: '다른 프로그램이 카메라를 쓰고 있어요.<br>줌, 팀즈, 카메라 앱, 다른 브라우저 탭을 닫고 아래 버튼을 눌러 주세요.',
+    AbortError: '카메라를 여는 중에 문제가 생겼어요. 아래 버튼을 눌러 다시 해 보세요.',
+    CamTimeout: '카메라가 대답하지 않아요.<br>화면 위쪽에 ‘카메라 허용’ 창이 떠 있으면 <b>허용</b>을 눌러 주세요.<br>그래도 안 되면 다른 프로그램이 카메라를 쓰고 있는지 확인하고 새로고침해 주세요.',
+    PlayTimeout: '카메라는 켜졌는데 화면이 나오지 않아요. 아래 버튼을 눌러 주세요.'
+  }[e && e.name] || '카메라를 열 수 없어요. 아래 버튼을 눌러 다시 해 보세요.';
+  camMsg((inApp ? '카카오톡·네이버 같은 앱 안에서는 카메라가 안 될 수 있어요. <b>크롬이나 사파리</b>로 열어 주세요.<br><br>' : '') + why + '<br><small>(' + esc((e && e.name) || e) + ')</small>', true);
+}
+async function startCam(id){
+  const my = ++camToken;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  go.disabled = true;
+  camMsg('카메라를 켜는 중이에요…<br>‘카메라 허용’ 창이 뜨면 <b>허용</b>을 눌러 주세요.');
+  const size = {width: {ideal: 1920}, height: {ideal: 1080}};
+  const tries = id ? [{deviceId: {exact: id}, ...size}, {deviceId: id}, true] : [{facingMode: 'user', ...size}, {facingMode: 'user'}, true];
+  let s = null, last = null;
+  for (const v of tries) {
+    const p = navigator.mediaDevices.getUserMedia({video: v, audio: false});
+    try { s = await timeout(p, 20000, 'CamTimeout'); break; }
+    catch (e) {
+      last = e; p.then(st => st.getTracks().forEach(t => t.stop())).catch(() => {});
+      if (['NotAllowedError', 'SecurityError', 'NotFoundError', 'CamTimeout'].includes(e.name)) break;
+    }
+  }
+  if (my !== camToken) { if (s) s.getTracks().forEach(t => t.stop()); return; }
+  if (!s) return camError(last);
+  stream = s; video.srcObject = s;
   try {
-    const size = {width: {ideal: 1920}, height: {ideal: 1080}};
-    stream = await navigator.mediaDevices.getUserMedia({video: id ? {deviceId: {exact: id}, ...size} : {facingMode: 'user', ...size}, audio: false});
-    video.srcObject = stream;
-    await video.play();
-    $('msg').hidden = true; go.disabled = false;
+    await timeout(video.play().catch(() => {}), 5000, 'PlayTimeout');
+    const t0 = Date.now(); while (!video.videoWidth && Date.now() - t0 < 5000) await wait(100);
+    if (!video.videoWidth) throw Object.assign(new Error('PlayTimeout'), {name: 'PlayTimeout'});
+  } catch (e) { return camError(e); }
+  $('msg').hidden = true; go.disabled = false;
+  try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-    const cur = stream.getVideoTracks()[0].getSettings().deviceId;
+    const cur = s.getVideoTracks()[0].getSettings().deviceId;
     $('cam').innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || '카메라 ' + (i+1))}</option>`).join('');
     if (cur) $('cam').value = cur;
-  } catch (e) {
-    go.disabled = true;
-    $('msg').innerHTML = '카메라를 열 수 없어요.<br>주소창의 카메라 아이콘에서 허용하거나, 다른 프로그램(줌 등)이 카메라를 쓰고 있지 않은지 확인해 주세요.<br><small>' + esc(e.name || e) + '</small>';
-  }
+  } catch (e) {}
 }
+$('msg').addEventListener('click', e => { if (e.target.id === 'camRetry') startCam($('cam').value || undefined); });
 $('cam').addEventListener('change', e => startCam(e.target.value));
 
 function grab(){
