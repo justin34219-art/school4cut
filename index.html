@@ -2575,14 +2575,14 @@ const BUILTIN = [
   {id:'story', group:'독서축제', name:'동화책 하늘', img:true, ink:'#2c4a7a', ink2:'#4f6f8f', L:{top: 280, topS: 270, endS: 1430, cornerW: 280, qrRight: 950, textL: 290, tw: 620}},
   {id:'books', group:'독서축제', name:'책과 연필', img:true, ink:'#8a4b2a', ink2:'#5d6b4a', L:{top: 150}},
   {id:'library', group:'독서축제', name:'도서관', img:true, ink:'#e8c98a', ink2:'#f1e4cf', L:{top: 270, topS: 260, endS: 1430, cornerW: 280, qrRight: 900, textL: 280, tw: 620}},
-  {id:'s_white', group:'기본', name:'화이트', solid:'#ffffff', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_black', group:'기본', name:'블랙', solid:'#1c1c1e', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_pink', group:'기본', name:'핑크', solid:'#f8d3dc', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_sky', group:'기본', name:'하늘', solid:'#cde4f6', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_mint', group:'기본', name:'민트', solid:'#d2eee1', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_beige', group:'기본', name:'베이지', solid:'#ede2cf', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_lavender', group:'기본', name:'라벤더', solid:'#e2dbf3', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
-  {id:'s_lemon', group:'기본', name:'레몬', solid:'#fbefbf', noText:true, L:{top: 185, end: 1615, topS: 150, endS: 1650}},
+  {id:'s_white', group:'기본', name:'화이트', solid:'#ffffff', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_black', group:'기본', name:'블랙', solid:'#1c1c1e', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_pink', group:'기본', name:'핑크', solid:'#f8d3dc', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_sky', group:'기본', name:'하늘', solid:'#cde4f6', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_mint', group:'기본', name:'민트', solid:'#d2eee1', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_beige', group:'기본', name:'베이지', solid:'#ede2cf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_lavender', group:'기본', name:'라벤더', solid:'#e2dbf3', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_lemon', group:'기본', name:'레몬', solid:'#fbefbf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
 ];
 const GAS_CODE = `// 학교네컷 사진 업로드용 (구글 Apps Script)
 const FOLDER_NAME = '학교네컷';
@@ -2672,18 +2672,16 @@ function geoInset(layout, qr, L){
       for (let i = 0; i < 4; i++) cells.push({x: off + sx, y: top + i*(ph+gap), w: pw, h: ph, i});
       sign.push({x: off + sx + pw, y: end + 30, s: 19});
       const t = {ty: end + 88, sy: end + 134, ts: 48, ss: 28};
+      // 두 장을 잘랐을 때 똑같아 보이도록 각 스트립 안에서 같은 자리에 배치
       if (L.cornerW) {
-        // 아래 모서리에 장식이 있는 틀: 글자와 QR을 안쪽(자르는 선 쪽)에 위아래로 배치
-        const l = k === 0 ? off + L.cornerW : off + 14, r = k === 0 ? off + 586 : off + 600 - L.cornerW, cx = (l + r) / 2;
-        text.push({x: cx, ty: end + 82, sy: end + 118, ts: 42, ss: 24, tw: r - l - 16});
-        if (qr) qrs.push({x: Math.round(cx - qs / 2), y: end + 136, s: qs, lab: 15});
+        // 아래 모서리에 장식이 있는 틀: 글자는 가운데, QR은 그 아래 가운데
+        text.push({x: off + 300, ty: end + 82, sy: end + 118, ts: 42, ss: 24, tw: 300});
+        if (qr) qrs.push({x: off + 300 - qs / 2, y: end + 136, s: qs, lab: 15});
         return;
       }
       if (qr) {
-        // QR은 가운데 자르는 선 쪽(장식이 없는 안쪽)에 둠
-        const qx = k === 0 ? off + sx + pw - qs : off + sx;
+        const qx = off + sx + pw - qs, l = off + sx, r = qx - 16;
         qrs.push({x: qx, y: end + 38, s: qs, lab: 15});
-        const l = k === 0 ? off + Math.max(sx, 60) : qx + qs + 16, r = k === 0 ? qx - 16 : off + 600 - Math.max(sx, 60);
         text.push({...t, x: (l + r) / 2, tw: r - l - 20, ts: 42, ss: 24});
       } else text.push({...t, x: off + 300, tw: 340});
     });
