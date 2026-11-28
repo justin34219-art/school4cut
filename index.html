@@ -2570,19 +2570,19 @@ const SIGN = '타이뻬이한국학교';
 const BUILTIN = [
   {id:'illust', group:'크리스마스', name:'크리스마스 일러스트', img:true, ink:'#b3262e', ink2:'#2f6b3a'},
   {id:'navy', group:'크리스마스', name:'눈 오는 마을', img:true, ink:'#f6dfa4', ink2:'#e6ebf7', L:{top: 100, end: 1400, endS: 1440, qrRight: 1090}},
-  {id:'candy', group:'크리스마스', name:'캔디 스트라이프', img:true, ink:'#c8102e', ink2:'#2f6b3a', L:{top: 290, topS: 250, endS: 1440, cornerW: 270, qrRight: 950, textL: 280, tw: 640}},
+  {id:'candy', group:'크리스마스', name:'캔디 스트라이프', img:true, ink:'#c8102e', ink2:'#2f6b3a', L:{top: 290, topS: 300, endS: 1440, cornerW: 270, qrRight: 950, textL: 280, tw: 640}},
   {id:'green', group:'크리스마스', name:'골드 리스', img:true, ink:'#e9c77b', ink2:'#f3ead2', L:{top: 290, topS: 270, endS: 1420, cornerW: 270, qrRight: 830, textL: 250, tw: 640}},
   {id:'story', group:'독서축제', name:'동화책 하늘', img:true, ink:'#2c4a7a', ink2:'#4f6f8f', L:{top: 280, topS: 270, endS: 1430, cornerW: 280, qrRight: 950, textL: 290, tw: 620}},
   {id:'books', group:'독서축제', name:'책과 연필', img:true, ink:'#8a4b2a', ink2:'#5d6b4a', L:{top: 150}},
   {id:'library', group:'독서축제', name:'도서관', img:true, ink:'#e8c98a', ink2:'#f1e4cf', L:{top: 270, topS: 260, endS: 1430, cornerW: 280, qrRight: 900, textL: 280, tw: 620}},
-  {id:'s_white', group:'기본', name:'화이트', solid:'#ffffff', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_black', group:'기본', name:'블랙', solid:'#1c1c1e', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_pink', group:'기본', name:'핑크', solid:'#f8d3dc', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_sky', group:'기본', name:'하늘', solid:'#cde4f6', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_mint', group:'기본', name:'민트', solid:'#d2eee1', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_beige', group:'기본', name:'베이지', solid:'#ede2cf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_lavender', group:'기본', name:'라벤더', solid:'#e2dbf3', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
-  {id:'s_lemon', group:'기본', name:'레몬', solid:'#fbefbf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620}},
+  {id:'s_white', group:'기본', name:'화이트', solid:'#ffffff', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_black', group:'기본', name:'블랙', solid:'#1c1c1e', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_pink', group:'기본', name:'핑크', solid:'#f8d3dc', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_sky', group:'기본', name:'하늘', solid:'#cde4f6', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_mint', group:'기본', name:'민트', solid:'#d2eee1', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_beige', group:'기본', name:'베이지', solid:'#ede2cf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_lavender', group:'기본', name:'라벤더', solid:'#e2dbf3', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_lemon', group:'기본', name:'레몬', solid:'#fbefbf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
 ];
 const GAS_CODE = `// 학교네컷 사진 업로드용 (구글 Apps Script)
 const FOLDER_NAME = '학교네컷';
@@ -2666,15 +2666,15 @@ function geo(layout, qr){
 function geoInset(layout, qr, L){
   const top = L.top ?? 140;
   if (layout === 'strip') {
-    const top = L.topS ?? L.top ?? 130, end = L.endS ?? 1530, gap = 14, ph = Math.floor((end - top - 3*gap) / 4), pw = Math.round(ph * 4 / 3), sx = Math.round((600 - pw) / 2), qs = 128;
+    const top = L.topS ?? L.top ?? 130, end = L.endS ?? 1440, gap = 14, ph = Math.floor((end - top - 3*gap) / 4), pw = Math.round(ph * 4 / 3), sx = Math.round((600 - pw) / 2), qs = 128;
     const cells = [], text = [], qrs = [], sign = [];
     [0, 600].forEach((off, k) => {
       for (let i = 0; i < 4; i++) cells.push({x: off + sx, y: top + i*(ph+gap), w: pw, h: ph, i});
       sign.push({x: off + sx + pw, y: end + 30, s: 19});
       const t = {ty: end + 88, sy: end + 134, ts: 48, ss: 28};
       // 두 장을 잘랐을 때 똑같아 보이도록 각 스트립 안에서 같은 자리에 배치
-      if (L.cornerW) {
-        // 아래 모서리에 장식이 있는 틀: 글자는 가운데, QR은 그 아래 가운데
+      if (!L.noStack) {
+        // 스트립은 양쪽 아래 모서리에 장식이 오므로: 글자는 가운데, QR은 그 아래 가운데
         text.push({x: off + 300, ty: end + 82, sy: end + 118, ts: 42, ss: 24, tw: 300});
         if (qr) qrs.push({x: off + 300 - qs / 2, y: end + 136, s: qs, lab: 15});
         return;
@@ -2704,7 +2704,8 @@ function draw(ctx, withShots, qr, o = {}){
   const layout = layoutV, t = themeId(), G = geo(layout, !!qr);
   const [ink1, ink2] = inkOf(), img = frameImage();
   const F = curFrame();
-  if (img) coverImg(ctx, img, 0, 0, W, H);
+  if (img && layout === 'strip') { const sb = stripBg(img); ctx.drawImage(sb, 0, 0); ctx.drawImage(sb, 600, 0); }
+  else if (img) coverImg(ctx, img, 0, 0, W, H);
   else if (F.solid) { ctx.fillStyle = F.solid; ctx.fillRect(0, 0, W, H); }
   else { ctx.fillStyle = '#f7ead7'; ctx.fillRect(0, 0, W, H); }
   for (const r of G.cells) {
@@ -2758,6 +2759,24 @@ function drawQr(ctx, q, code){
   }
   ctx.fillStyle = '#222'; ctx.font = `${q.lab}px "Gowun Dodum", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('찍어서 사진 저장', q.x + q.s / 2, q.y + q.s + labH / 2 - 2);
+}
+// 스트립용 배경: 틀의 왼쪽 테두리와 오른쪽 테두리를 이어 붙여, 반으로 잘라도 양쪽 장식이 다 있게
+const stripCache = new WeakMap();
+function stripBg(img){
+  if (stripCache.has(img)) return stripCache.get(img);
+  const full = document.createElement('canvas'); full.width = W; full.height = H;
+  coverImg(full.getContext('2d'), img, 0, 0, W, H);
+  const c = document.createElement('canvas'); c.width = 600; c.height = H;
+  const x = c.getContext('2d');
+  x.drawImage(full, 0, 0, 340, H, 0, 0, 340, H);
+  const r = document.createElement('canvas'); r.width = 340; r.height = H;
+  const rx = r.getContext('2d');
+  rx.drawImage(full, W - 340, 0, 340, H, 0, 0, 340, H);
+  const g = rx.createLinearGradient(0, 0, 80, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+  rx.globalCompositeOperation = 'destination-in'; rx.fillStyle = g; rx.fillRect(0, 0, 340, H);
+  x.drawImage(r, 260, 0);
+  stripCache.set(img, c);
+  return c;
 }
 function coverImg(ctx, img, x, y, w, h){
   const s = Math.max(w / img.width, h / img.height), iw = w / s, ih = h / s;
