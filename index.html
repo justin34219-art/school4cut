@@ -221,14 +221,15 @@ pre{background:#0d1328;border-radius:8px;padding:10px;font-size:12px;overflow:au
     <p class="hint" id="noStk" hidden>아직 스티커가 없어요. 설정 → 내 스티커에서 이미지를 올려 주세요.</p>
     <p class="lbl">글자 넣기</p>
     <div style="display:flex;gap:6px"><input id="etext" placeholder="예: 우리반 최고!" maxlength="20" style="flex:1"><button class="sub" id="addText">넣기</button></div>
-    <div class="seg" id="toolSeg"><button data-v="move">옮기기</button><button data-v="pen">펜으로 그리기</button></div>
+    <div class="seg" id="toolSeg"><button data-v="move">옮기기</button><button data-v="pen">펜</button><button data-v="erase">지우개</button></div>
     <div class="row">
       <label>색<input type="color" id="ecolor" value="#ff3b6b"></label>
-      <label>펜 굵기<input type="range" id="esize" min="4" max="40" value="12"></label>
+      <label>굵기<input type="range" id="esize" min="4" max="40" value="12"></label>
     </div>
     <div class="fl">
-      <button id="bigger">크게</button><button id="smaller">작게</button><button id="delSel">고른 것 지우기</button><button id="undo">되돌리기</button>
+      <button id="undo">되돌리기</button>
     </div>
+    <p class="hint">스티커·글자를 누르면 ✕로 지우고, 왼쪽 위 ⤡ 를 끌면 크기·회전을 바꿔요.</p>
     <button class="done" id="done">완성!</button>
     <button class="small" id="retake">처음부터 다시 찍기</button>
   </div>
@@ -3151,43 +3152,68 @@ $('addText').addEventListener('click', async () => {
   const it = {t: 'text', v, color: $('ecolor').value, x: 600, y: 900, s: 90};
   items.push(it); sel = it; setTool('move'); $('etext').value = ''; redraw();
 });
-function setTool(v){ tool = v; for (const b of $('toolSeg').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('ecv').style.cursor = v === 'pen' ? 'crosshair' : 'grab'; }
-$('toolSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setTool(b.dataset.v); if (b.dataset.v === 'pen') { sel = null; redraw(); } } });
+function setTool(v){ tool = v; for (const b of $('toolSeg').children) b.setAttribute('aria-pressed', b.dataset.v === v); $('ecv').style.cursor = v === 'move' ? 'grab' : 'crosshair'; if (v !== 'move') { sel = null; redraw(); } }
+$('toolSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.v); });
 $('ecolor').addEventListener('input', () => { if (sel && sel.t === 'text') { sel.color = $('ecolor').value; redraw(); } });
-const resize = k => { if (sel) { sel.s = Math.max(30, Math.min(600, sel.s * k)); redraw(); } };
-$('bigger').addEventListener('click', () => resize(1.2));
-$('smaller').addEventListener('click', () => resize(1 / 1.2));
-$('delSel').addEventListener('click', () => { if (sel) { items = items.filter(i => i !== sel); sel = null; redraw(); } });
+const resize = k => { if (sel) { sel.s = Math.max(30, Math.min(900, sel.s * k)); redraw(); } };
 $('undo').addEventListener('click', () => { const it = items.pop(); if (it === sel) sel = null; redraw(); });
 
 function buildBase(){ draw(base.getContext('2d'), true, qrOn() ? 'slot' : null, {filter}); }
-function drawItems(ctx, showSel){
+const ink = document.createElement('canvas'); ink.width = W; ink.height = H;
+let hs = 30; // handle radius in canvas units
+function drawInk(ctx){
+  const c = ink.getContext('2d'); c.clearRect(0, 0, W, H);
+  let any = false;
   for (const it of items) {
-    ctx.save();
-    if (it.t === 'pen') {
-      ctx.strokeStyle = it.color; ctx.lineWidth = it.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); it.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      if (it.pts.length === 1) ctx.lineTo(it.pts[0][0] + .1, it.pts[0][1]);
-      ctx.stroke();
-    } else if (it.t === 'img') {
+    if (it.t !== 'pen' && it.t !== 'erase') continue; any = true;
+    c.save(); c.globalCompositeOperation = it.t === 'erase' ? 'destination-out' : 'source-over';
+    c.strokeStyle = it.t === 'erase' ? '#000' : it.color; c.lineWidth = it.w; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); it.pts.forEach(([x, y], k) => k ? c.lineTo(x, y) : c.moveTo(x, y));
+    if (it.pts.length === 1) c.lineTo(it.pts[0][0] + .1, it.pts[0][1]);
+    c.stroke(); c.restore();
+  }
+  if (any) ctx.drawImage(ink, 0, 0);
+}
+function drawItems(ctx, showSel){
+  drawInk(ctx);
+  for (const it of items) {
+    if (it.t === 'pen' || it.t === 'erase') continue;
+    ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.r || 0);
+    if (it.t === 'img') {
       const im = stkImgs[it.id]; if (!im) { ctx.restore(); continue; }
       const k = it.s / Math.max(im.width, im.height); it.w = im.width * k; it.h = im.height * k;
-      ctx.drawImage(im, it.x - it.w / 2, it.y - it.h / 2, it.w, it.h);
+      ctx.drawImage(im, -it.w / 2, -it.h / 2, it.w, it.h);
     } else if (it.t === 'emoji') {
       ctx.font = `${it.s}px ${EFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(it.v, it.x, it.y); it.w = it.s * 1.15; it.h = it.s * 1.15;
+      ctx.fillText(it.v, 0, 0); it.w = it.s * 1.15; it.h = it.s * 1.15;
     } else {
       ctx.font = `${it.s}px Jua, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round'; ctx.lineWidth = it.s * .16; ctx.strokeStyle = '#ffffff'; ctx.strokeText(it.v, it.x, it.y);
-      ctx.fillStyle = it.color; ctx.fillText(it.v, it.x, it.y);
+      ctx.lineJoin = 'round'; ctx.lineWidth = it.s * .16; ctx.strokeStyle = '#ffffff'; ctx.strokeText(it.v, 0, 0);
+      ctx.fillStyle = it.color; ctx.fillText(it.v, 0, 0);
       it.w = ctx.measureText(it.v).width + it.s * .3; it.h = it.s * 1.2;
     }
-    if (showSel && it === sel) { ctx.setLineDash([14, 10]); ctx.lineWidth = 4; ctx.strokeStyle = '#2b7fff'; ctx.strokeRect(it.x - it.w / 2, it.y - it.h / 2, it.w, it.h); }
+    if (showSel && it === sel) {
+      const w2 = it.w / 2, h2 = it.h / 2;
+      ctx.setLineDash([14, 10]); ctx.lineWidth = 4; ctx.strokeStyle = '#2b7fff'; ctx.strokeRect(-w2, -h2, it.w, it.h); ctx.setLineDash([]);
+      // X (top-right)
+      ctx.beginPath(); ctx.arc(w2, -h2, hs, 0, 7); ctx.fillStyle = '#ff3b4f'; ctx.fill(); ctx.lineWidth = hs * .14; ctx.strokeStyle = '#fff'; ctx.stroke();
+      const q = hs * .4; ctx.beginPath(); ctx.moveTo(w2 - q, -h2 - q); ctx.lineTo(w2 + q, -h2 + q); ctx.moveTo(w2 + q, -h2 - q); ctx.lineTo(w2 - q, -h2 + q);
+      ctx.lineWidth = hs * .18; ctx.lineCap = 'round'; ctx.stroke();
+      // resize/rotate (top-left)
+      ctx.beginPath(); ctx.arc(-w2, -h2, hs, 0, 7); ctx.fillStyle = '#2b7fff'; ctx.fill(); ctx.lineWidth = hs * .14; ctx.strokeStyle = '#fff'; ctx.stroke();
+      const r = hs * .42, cx = -w2, cy = -h2; ctx.lineWidth = hs * .14; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
+      ctx.moveTo(cx - r, cy - r + r * .8); ctx.lineTo(cx - r, cy - r); ctx.lineTo(cx - r + r * .8, cy - r);
+      ctx.moveTo(cx + r, cy + r - r * .8); ctx.lineTo(cx + r, cy + r); ctx.lineTo(cx + r - r * .8, cy + r); ctx.stroke();
+    }
     ctx.restore();
   }
 }
+window.__ed = () => ({items, sel});
+function toLocal(it, x, y){ const a = -(it.r || 0), dx = x - it.x, dy = y - it.y; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; }
 function qrOnTop(ctx, qr){ if (qr) for (const q of geo(layoutV, true).qrs) drawQr(ctx, q, qr); }
 function redraw(){
+  { const r = $('ecv').getBoundingClientRect(); hs = r.width ? Math.min(60, 20 * W / r.width) : 30; }
   ectx.drawImage(base, 0, 0);
   drawItems(ectx, true);
   qrOnTop(ectx, qrOn() ? 'slot' : null);
@@ -3195,15 +3221,33 @@ function redraw(){
 function toXY(e){ const r = $('ecv').getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
 $('ecv').addEventListener('pointerdown', e => {
   const [x, y] = toXY(e); $('ecv').setPointerCapture(e.pointerId);
-  if (tool === 'pen') { const it = {t: 'pen', color: $('ecolor').value, w: +$('esize').value, pts: [[x, y]]}; items.push(it); drag = {pen: it}; redraw(); return; }
-  sel = [...items].reverse().find(it => it.t !== 'pen' && it.w && Math.abs(x - it.x) < it.w / 2 && Math.abs(y - it.y) < it.h / 2) || null;
+  if (tool === 'pen' || tool === 'erase') {
+    const w = +$('esize').value;
+    const it = tool === 'pen' ? {t: 'pen', color: $('ecolor').value, w, pts: [[x, y]]} : {t: 'erase', w: w * 2.5, pts: [[x, y]]};
+    items.push(it); drag = {pen: it}; redraw(); return;
+  }
+  if (sel) {
+    const [lx, ly] = toLocal(sel, x, y), w2 = sel.w / 2, h2 = sel.h / 2, hr = hs * 1.4;
+    if (Math.hypot(lx - w2, ly + h2) < hr) { items = items.filter(i => i !== sel); sel = null; drag = null; redraw(); return; }
+    if (Math.hypot(lx + w2, ly + h2) < hr) {
+      drag = {scale: true, s0: sel.s, r0: sel.r || 0, d0: Math.hypot(x - sel.x, y - sel.y) || 1, a0: Math.atan2(y - sel.y, x - sel.x)};
+      return;
+    }
+  }
+  sel = [...items].reverse().find(it => it.t !== 'pen' && it.t !== 'erase' && it.w && (([lx, ly]) => Math.abs(lx) < it.w / 2 && Math.abs(ly) < it.h / 2)(toLocal(it, x, y))) || null;
   drag = sel ? {dx: x - sel.x, dy: y - sel.y} : null;
   if (sel && sel.t === 'text') $('ecolor').value = sel.color;
   redraw();
 });
 $('ecv').addEventListener('pointermove', e => {
   if (!drag) return; const [x, y] = toXY(e);
-  if (drag.pen) drag.pen.pts.push([x, y]); else { sel.x = x - drag.dx; sel.y = y - drag.dy; }
+  if (drag.pen) drag.pen.pts.push([x, y]);
+  else if (drag.scale) {
+    const d = Math.hypot(x - sel.x, y - sel.y);
+    sel.s = Math.max(30, Math.min(900, drag.s0 * d / drag.d0));
+    sel.r = drag.r0 + Math.atan2(y - sel.y, x - sel.x) - drag.a0;
+    const snap = Math.round(sel.r / (Math.PI / 2)) * Math.PI / 2; if (Math.abs(sel.r - snap) < .06) sel.r = snap;
+  } else { sel.x = x - drag.dx; sel.y = y - drag.dy; }
   redraw();
 });
 const endDrag = () => { drag = null; };
