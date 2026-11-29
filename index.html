@@ -153,6 +153,7 @@ pre{background:#0d1328;border-radius:8px;padding:10px;font-size:12px;overflow:au
     <label>문구 글자 색<input type="color" id="ink2"></label>
   </div>
   <label class="chk"><input type="checkbox" id="showText" checked>행사 이름·문구 넣기</label>
+  <label class="chk"><input type="checkbox" id="qrUse" checked>QR 코드 넣기 (설정 아래 ‘QR 코드’를 연결했을 때)</label>
   <label class="chk"><input type="checkbox" id="editStep" checked>찍은 뒤 꾸미기 화면 보이기</label>
   <label class="chk"><input type="checkbox" id="auto" checked>완성하면 바로 JPG 저장</label>
   <label class="chk"><input type="checkbox" id="mirror" checked>거울 모드 (셀카처럼 좌우 반전)</label>
@@ -2577,14 +2578,14 @@ const BUILTIN = [
   {id:'story', group:'독서축제', name:'동화책 하늘', img:true, ink:'#2c4a7a', ink2:'#4f6f8f', L:{top: 280, topS: 270, endS: 1430, cornerW: 280, qrRight: 950, textL: 290, tw: 620}},
   {id:'books', group:'독서축제', name:'책과 연필', img:true, ink:'#8a4b2a', ink2:'#5d6b4a', L:{top: 150}},
   {id:'library', group:'독서축제', name:'도서관', img:true, ink:'#e8c98a', ink2:'#f1e4cf', L:{top: 270, topS: 260, endS: 1430, cornerW: 280, qrRight: 900, textL: 280, tw: 620}},
-  {id:'s_white', group:'기본', name:'화이트', solid:'#ffffff', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_black', group:'기본', name:'블랙', solid:'#1c1c1e', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_pink', group:'기본', name:'핑크', solid:'#f8d3dc', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_sky', group:'기본', name:'하늘', solid:'#cde4f6', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_mint', group:'기본', name:'민트', solid:'#d2eee1', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_beige', group:'기본', name:'베이지', solid:'#ede2cf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_lavender', group:'기본', name:'라벤더', solid:'#e2dbf3', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
-  {id:'s_lemon', group:'기본', name:'레몬', solid:'#fbefbf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1620, noStack: true}},
+  {id:'s_white', group:'기본', name:'화이트', solid:'#ffffff', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_black', group:'기본', name:'블랙', solid:'#1c1c1e', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_pink', group:'기본', name:'핑크', solid:'#f8d3dc', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_sky', group:'기본', name:'하늘', solid:'#cde4f6', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_mint', group:'기본', name:'민트', solid:'#d2eee1', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_beige', group:'기본', name:'베이지', solid:'#ede2cf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_lavender', group:'기본', name:'라벤더', solid:'#e2dbf3', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
+  {id:'s_lemon', group:'기본', name:'레몬', solid:'#fbefbf', noText:true, L:{top: 150, end: 1580, topS: 120, endS: 1600, noStack: true}},
 ];
 const GAS_CODE = `// 학교네컷 사진 업로드용 (구글 Apps Script)
 const FOLDER_NAME = '학교네컷';
@@ -2644,7 +2645,17 @@ const inkOf = () => {
 };
 
 // ---------- 레이아웃 (1200x1800, 인화 때 가장자리 약 3%는 잘릴 수 있어 글자·QR은 안쪽에) ----------
+// QR은 글자 배치와 상관없이 오른쪽 아래 모서리에 작게 (인화 때 잘리지 않게 안쪽으로)
 function geo(layout, qr){
+  const G = geoBase(layout);
+  if (!qr) return G;
+  const bottom = Math.max(...G.cells.map(c => c.y + c.h)) + 24;
+  const spot = (right, s0) => { const y = Math.max(H - 64 - s0, bottom), s = Math.min(s0, H - 56 - y); return {x: right - s, y, s}; };
+  G.qrs = layout === 'strip' ? [spot(600 - 44, 124), spot(W - 44, 124)] : [spot(W - 60, 150)];
+  return G;
+}
+function geoBase(layout){
+  const qr = false;
   if (inset()) return geoInset(layout, qr, curFrame().L || {});
   if (layout === 'strip') {
     const g = {sx: 40, pw: 520, ph: 360, gap: 16, top: 50, ty: 1640, sy: 1688, ts: 54, ss: 30, qy: 1578, qs: 128};
@@ -2743,24 +2754,22 @@ function draw(ctx, withShots, qr, o = {}){
 }
 function roundRect(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function drawQr(ctx, q, code){
-  const pad = Math.round(q.s * .06), labH = q.lab + 10;
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-  ctx.fillStyle = '#ffffff'; roundRect(ctx, q.x, q.y, q.s, q.s + labH, 12); ctx.fill(); ctx.restore();
-  const inner = q.s - pad * 2;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#ffffff'; roundRect(ctx, q.x, q.y, q.s, q.s, 8); ctx.fill(); ctx.restore();
   if (code && code !== 'slot') {
-    // 모듈을 정수 픽셀로 맞추고 둘레에 여백(quiet zone)을 4칸 둬야 휴대폰이 잘 읽음
+    // 모듈을 정수 픽셀로 맞추고 둘레에 여백(quiet zone)을 둬야 휴대폰이 잘 읽음
     const n = code.getModuleCount(); let qz = 4, cs = Math.floor(q.s / (n + 2*qz));
     if (cs < 3) { qz = 2; cs = Math.floor(q.s / (n + 2*qz)); }
+    if (cs < 3) { qz = 1; cs = Math.floor(q.s / (n + 2*qz)); }
     const ox = Math.round(q.x + (q.s - n*cs) / 2), oy = Math.round(q.y + (q.s - n*cs) / 2);
     ctx.fillStyle = '#000000';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (code.isDark(r, c)) ctx.fillRect(ox + c*cs, oy + r*cs, cs, cs);
   } else {
-    ctx.fillStyle = '#e4e4e4'; ctx.fillRect(q.x + pad, q.y + pad, inner, inner);
-    ctx.fillStyle = '#888'; ctx.font = `${Math.round(q.s * .22)}px Jua, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const pad = Math.round(q.s * .1);
+    ctx.fillStyle = '#e4e4e4'; ctx.fillRect(q.x + pad, q.y + pad, q.s - 2*pad, q.s - 2*pad);
+    ctx.fillStyle = '#888'; ctx.font = `${Math.round(q.s * .24)}px Jua, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('QR', q.x + q.s / 2, q.y + q.s / 2);
   }
-  ctx.fillStyle = '#222'; ctx.font = `${q.lab}px "Gowun Dodum", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('찍어서 사진 저장', q.x + q.s / 2, q.y + q.s + labH / 2 - 2);
 }
 // 스트립용 배경: 틀의 왼쪽 테두리와 오른쪽 테두리를 이어 붙여, 반으로 잘라도 양쪽 장식이 다 있게
 const stripCache = new WeakMap();
@@ -2806,7 +2815,7 @@ function fitText(ctx, t, x, y, maxW, size, fam){
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const qrOn = () => !!$('qrUrl').value.trim();
+const qrOn = () => $('qrUse').checked && !!$('qrUrl').value.trim();
 const openLayer = () => $('editor').classList.contains('open') || $('result').classList.contains('open');
 
 // ---------- 화면 크기에 맞춰 2:3 캔버스 맞추기 ----------
@@ -3350,7 +3359,7 @@ $('copyCode').addEventListener('click', async () => {
   catch(e) { getSelection().selectAllChildren($('gasCode')); $('qrMsg').textContent = '코드를 선택해 두었어요. Ctrl+C로 복사해 주세요.'; }
 });
 $('qrTest').addEventListener('click', async () => {
-  if (!qrOn()) { $('qrMsg').textContent = '웹 앱 주소를 먼저 넣어 주세요.'; return; }
+  if (!$('qrUrl').value.trim()) { $('qrMsg').textContent = '웹 앱 주소를 먼저 넣어 주세요.'; return; }
   $('qrMsg').textContent = '테스트 중…';
   try {
     const c = document.createElement('canvas'); c.width = 60; c.height = 90; const x = c.getContext('2d'); x.scale(60 / W, 90 / H); draw(x, false, null);
@@ -3376,7 +3385,8 @@ let fontTimer = null;
 function loadTitle(){ const g = groupOf(theme); $('title').value = store.get('title_' + g, {'크리스마스': 'Merry Christmas', '독서축제': '독서축제'}[g] || store.get('title', 'Merry Christmas')); }
 for (const id of ['title', 'sub']) $(id).addEventListener('input', () => { store.set(id === 'title' ? 'title_' + groupOf(theme) : id, $(id).value); refresh(); clearTimeout(fontTimer); fontTimer = setTimeout(() => loadFonts().then(refresh), 400); });
 $('qrUrl').addEventListener('input', () => store.set('qrUrl', $('qrUrl').value.trim()));
-for (const id of ['mirror', 'auto', 'showText', 'editStep']) $(id).addEventListener('change', () => { store.set(id, $(id).checked ? '1' : '0'); refresh(); });
+$('qrUse').checked = store.get('qrUse', '1') === '1';
+for (const id of ['mirror', 'auto', 'showText', 'editStep', 'qrUse']) $(id).addEventListener('change', () => { store.set(id, $(id).checked ? '1' : '0'); refresh(); });
 seg('modeSeg', mode, v => { mode = v; store.set('mode', v); shots = []; updateGo(); });
 seg('timerSeg', secs, v => { secs = +v; store.set('secs', v); });
 seg('layoutSeg', layoutV, v => { layoutV = v; store.set('layout', v); shots = []; updateGo(); refresh(); });
