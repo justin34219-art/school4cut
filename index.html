@@ -2645,13 +2645,22 @@ const inkOf = () => {
 };
 
 // ---------- 레이아웃 (1200x1800, 인화 때 가장자리 약 3%는 잘릴 수 있어 글자·QR은 안쪽에) ----------
-// QR은 글자 배치와 상관없이 오른쪽 아래 모서리에 작게 (인화 때 잘리지 않게 안쪽으로)
+// QR은 글자 아래 가운데에 작게. 자리가 모자라면 글자를 조금 올리고 줄여서 겹치지 않게
 function geo(layout, qr){
   const G = geoBase(layout);
   if (!qr) return G;
-  const bottom = Math.max(...G.cells.map(c => c.y + c.h)) + 24;
-  const spot = (right, s0) => { const y = Math.max(H - 64 - s0, bottom), s = Math.min(s0, H - 56 - y); return {x: right - s, y, s}; };
-  G.qrs = layout === 'strip' ? [spot(600 - 44, 124), spot(W - 44, 124)] : [spot(W - 60, 150)];
+  const qs = 112, qy = H - 58 - qs;
+  const bottom = Math.max(...G.cells.map(c => c.y + c.h)) + 9;
+  G.qrs = G.text.map(p => ({x: Math.round(p.x - qs / 2), y: qy, s: qs}));
+  G.text = G.text.map(p => {
+    const lim = qy - 12;                         // 글자 아래 끝
+    if (p.sy + p.ss * .25 <= lim) return p;
+    const room = lim - (bottom + 22);            // 사진 아래부터 QR 위까지
+    const need = p.ts * .78 + p.ss * 1.55;       // 제목+문구 높이
+    const k = Math.min(1, room / need), ts = p.ts * k, ss = p.ss * k;
+    const sy = lim - ss * .25, ty = sy - ss * 1.3;
+    return {...p, ts, ss, ty, sy};
+  });
   return G;
 }
 function geoBase(layout){
