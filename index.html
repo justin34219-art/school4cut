@@ -153,7 +153,7 @@ pre{background:#0d1328;border-radius:8px;padding:10px;font-size:12px;overflow:au
     <label>문구 글자 색<input type="color" id="ink2"></label>
   </div>
   <label class="chk"><input type="checkbox" id="showText" checked>행사 이름·문구 넣기</label>
-  <label class="chk"><input type="checkbox" id="qrUse" checked>QR 코드 넣기 (설정 아래 ‘QR 코드’를 연결했을 때)</label>
+  <label class="chk"><input type="checkbox" id="qrUse" checked>꾸미기 화면에서 처음에 QR 넣기로 시작</label>
   <label class="chk"><input type="checkbox" id="editStep" checked>찍은 뒤 꾸미기 화면 보이기</label>
   <label class="chk"><input type="checkbox" id="auto" checked>완성하면 바로 JPG 저장</label>
   <label class="chk"><input type="checkbox" id="mirror" checked>거울 모드 (셀카처럼 좌우 반전)</label>
@@ -215,6 +215,8 @@ pre{background:#0d1328;border-radius:8px;padding:10px;font-size:12px;overflow:au
   <div class="view" id="eview"><canvas id="ecv" width="1200" height="1800" aria-label="꾸미기 화면"></canvas></div>
   <div class="tools">
     <h2>꾸미기</h2>
+    <div id="qrPickBox" hidden><p class="lbl">QR 코드 (휴대폰으로 사진 받기)</p>
+    <div class="seg" id="qrSeg"><button data-v="1">QR 넣기</button><button data-v="0">QR 빼기</button></div></div>
     <p class="lbl">사진 느낌</p>
     <div class="fl" id="filters"></div>
     <p class="lbl">스티커 (누르면 붙어요. 끌어서 옮기기)</p>
@@ -2824,7 +2826,11 @@ function fitText(ctx, t, x, y, maxW, size, fam){
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const qrOn = () => $('qrUse').checked && !!$('qrUrl').value.trim();
+const qrLinked = () => !!$('qrUrl').value.trim();
+let qrPick = true; // 꾸미기 화면에서 고른 값
+const qrOn = () => qrLinked() && qrPick;
+function setQrPick(v){ qrPick = v; for (const b of $('qrSeg').children) b.setAttribute('aria-pressed', (b.dataset.v === '1') === v); }
+$('qrSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setQrPick(b.dataset.v === '1'); buildBase(); redraw(); });
 const openLayer = () => $('editor').classList.contains('open') || $('result').classList.contains('open');
 
 // ---------- 화면 크기에 맞춰 2:3 캔버스 맞추기 ----------
@@ -2844,7 +2850,7 @@ function liveLoop(t){
   if (openLayer() || t - lastLive < 33) return;
   lastLive = t;
   lctx.setTransform(800 / W, 0, 0, 1200 / H, 0, 0);
-  draw(lctx, true, qrOn() ? 'slot' : null, {live: liveIdx});
+  draw(lctx, true, null, {live: liveIdx});
 }
 const refresh = () => { lastLive = 0; renderChips(); };
 
@@ -3308,6 +3314,7 @@ let lastName = '';
 async function finish(){
   await loadFonts();
   filter = 'none'; items = []; sel = null;
+  setQrPick($('qrUse').checked); $('qrPickBox').hidden = !qrLinked();
   if ($('editStep').checked) await openEditor(); else await complete();
 }
 async function complete(){
@@ -3325,6 +3332,10 @@ async function complete(){
     } catch (e) {
       note.className = 'note warn'; note.textContent = 'QR을 만들지 못해 QR 없이 저장해요 (인터넷 연결이나 웹 앱 주소를 확인해 주세요).';
     }
+  } else if (qrLinked()) {
+    // QR을 빼도 드라이브에는 항상 올려 둠 (기다리지 않고 뒤에서)
+    upload(blob, lastName).then(() => { note.className = 'note ok'; note.textContent = '드라이브에도 저장했어요.'; })
+      .catch(() => { note.className = 'note warn'; note.textContent = '드라이브에 올리지 못했어요 (사진 파일은 저장돼요).'; });
   }
   lastBlob = blob; showResult(blob);
   if ($('auto').checked) save();
