@@ -197,6 +197,7 @@ pre{background:#0d1328;border-radius:8px;padding:10px;font-size:12px;overflow:au
       <div class="row">
         <button class="sub" id="qrTest">연결 테스트</button>
         <button class="sub" id="copyCode">설치 코드 복사</button>
+        <button class="sub" id="copyLink">태블릿·다른 기기 연결 링크 복사</button>
       </div>
       <p class="hint" id="qrMsg"></p>
       <ol class="hint">
@@ -3300,7 +3301,11 @@ function renderFinal(qr){
 }
 const toB64 = blob => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
 async function upload(blob, name){
-  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+  try { return await upload1(blob, name); }
+  catch (e) { await new Promise(r => setTimeout(r, 1500)); return await upload1(blob, name); } // 한 번 더 시도
+}
+async function upload1(blob, name){
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
   try {
     const r = await fetch($('qrUrl').value.trim(), {method: 'POST', body: JSON.stringify({name, image: await toB64(blob)}), signal: ctl.signal});
     const j = await r.json();
@@ -3332,7 +3337,9 @@ async function complete(){
     } catch (e) {
       note.className = 'note warn'; note.textContent = 'QR을 만들지 못해 QR 없이 저장해요 (인터넷 연결이나 웹 앱 주소를 확인해 주세요).';
     }
-  } else if (qrLinked()) {
+  } else if (!qrLinked()) {
+    note.className = 'note warn'; note.textContent = '이 기기는 구글 드라이브에 연결돼 있지 않아 기기에만 저장했어요 (설정 → QR 코드).';
+  } else {
     // QR을 빼도 드라이브에는 항상 올려 둠 (기다리지 않고 뒤에서)
     upload(blob, lastName).then(() => { note.className = 'note ok'; note.textContent = '드라이브에도 저장했어요.'; })
       .catch(() => { note.className = 'note warn'; note.textContent = '드라이브에 올리지 못했어요 (사진 파일은 저장돼요).'; });
@@ -3374,6 +3381,18 @@ $('closeSet').addEventListener('click', () => $('drawer').classList.remove('open
 
 // QR 설정
 $('gasCode').textContent = GAS_CODE;
+function alertNote(t){
+  const d = document.createElement('div'); d.textContent = t; d.setAttribute('role', 'status');
+  d.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99;background:#1f8f4e;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.3)';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 5000);
+}
+// 다른 기기(태블릿)에 웹 앱 주소를 한 번에 옮기는 링크: …/#qr=주소
+$('copyLink').addEventListener('click', async () => {
+  const u = $('qrUrl').value.trim(); if (!u) { $('qrMsg').textContent = '웹 앱 주소를 먼저 넣어 주세요.'; return; }
+  const link = location.href.split('#')[0] + '#qr=' + encodeURIComponent(u);
+  try { await navigator.clipboard.writeText(link); $('qrMsg').textContent = '연결 링크를 복사했어요. 태블릿에서 이 링크로 한 번 들어가면 연결돼요.'; }
+  catch(e) { $('qrMsg').textContent = '이 링크를 태블릿에서 열어 주세요: ' + link; }
+});
 $('copyCode').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(GAS_CODE); $('qrMsg').textContent = '코드를 복사했어요.'; }
   catch(e) { getSelection().selectAllChildren($('gasCode')); $('qrMsg').textContent = '코드를 선택해 두었어요. Ctrl+C로 복사해 주세요.'; }
@@ -3396,6 +3415,9 @@ $('auto').checked = store.get('auto', '1') === '1';
 $('showText').checked = store.get('showText', '1') === '1';
 $('editStep').checked = store.get('editStep', '1') === '1';
 $('qrUrl').value = store.get('qrUrl', '');
+{ const m = location.hash.match(/^#qr=(.+)$/);
+  if (m) { try { const u = decodeURIComponent(m[1]); if (/^https:\/\/script\.google\.com\//.test(u)) { $('qrUrl').value = u; store.set('qrUrl', u); setTimeout(() => alertNote('구글 드라이브에 연결했어요. 이제 이 기기에서 찍은 사진도 드라이브에 저장돼요.'), 500); } } catch(e) {}
+    history.replaceState(null, '', location.pathname + location.search); } }
 layoutV = store.get('layout', 'grid') === 'strip' ? 'strip' : 'grid';
 mode = store.get('mode', 'auto') === 'manual' ? 'manual' : 'auto';
 secs = [0, 3, 5, 10].includes(+store.get('secs', 5)) ? +store.get('secs', 5) : 5;
