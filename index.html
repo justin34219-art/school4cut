@@ -3414,7 +3414,9 @@ $('mirror').checked = store.get('mirror', '1') === '1';
 $('auto').checked = store.get('auto', '1') === '1';
 $('showText').checked = store.get('showText', '1') === '1';
 $('editStep').checked = store.get('editStep', '1') === '1';
-$('qrUrl').value = store.get('qrUrl', '');
+// 학교 드라이브 웹 앱 주소를 기본으로 넣어 둠: 어느 기기든 열기만 하면 드라이브에 저장
+const DEFAULT_QR = 'https://script.google.com/macros/s/AKfycbw9Xl5E-oQDVztQXhoG4Mo2i-mAZsWzcMiHoHCO_jaQ-e5Un-dNwyjJc9crmS5MZCLA/exec';
+$('qrUrl').value = store.get('qrUrl', '') || DEFAULT_QR;
 { const m = location.hash.match(/^#qr=(.+)$/);
   if (m) { try { const u = decodeURIComponent(m[1]); if (/^https:\/\/script\.google\.com\//.test(u)) { $('qrUrl').value = u; store.set('qrUrl', u); setTimeout(() => alertNote('구글 드라이브에 연결했어요. 이제 이 기기에서 찍은 사진도 드라이브에 저장돼요.'), 500); } } catch(e) {}
     history.replaceState(null, '', location.pathname + location.search); } }
